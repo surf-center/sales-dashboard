@@ -1100,6 +1100,12 @@ html.embed #dashboard-wrap main{padding-top:18px;}
       '&body=' + encodeURIComponent(m.body);
     window.open(href, '_blank', 'noopener');
   }
+  // Cancelled-order follow-up loopt via de out-of-stock-leads-app (Cancelled), zodat afzender en aantallen in de sheet worden vastgelegd.
+  const LEADS_APP_URL = 'https://surf-center.github.io/out-of-stock-leads/';
+  function leadsLinkHtml(o){
+    const href = LEADS_APP_URL + '?type=cancelled&order=' + encodeURIComponent(o.id || '');
+    return '<a class="mail-btn mail-btn--apple mail-btn--sm" style="text-decoration:none;display:inline-block" href="' + escHtml(href) + '" target="_blank" rel="noopener" title="Opvolgen in de leads-app (legt afzender en aantallen vast)">Opvolgen ↗</a>';
+  }
   let _pickPendingOrder = null;
   function pickLang(order, anchorEl){
     _pickPendingOrder = order;
@@ -2488,11 +2494,8 @@ html.embed #dashboard-wrap main{padding-top:18px;}
           '</span>';
       }
       let mailCell = '<span class="dim">—</span>';
-      if (isCancelled(o) && o.email) {
-        const detected = detectLang(o.country);
-        const oref = '__ordersRows[' + idx + ']';
-        mailCell =
-          '<button class="mail-btn mail-btn--apple mail-btn--sm" data-mail-pick title="Send follow-up mail (auto: ' + detected.toUpperCase() + ') — choose language" onclick="__mailActions.pickLang(' + oref + ', this)">Mail</button>';
+      if (isCancelled(o) && o.email && !isRecovered(o)) {
+        mailCell = leadsLinkHtml(o);
       } else if (isCancelled(o) && !o.email) {
         mailCell = '<span class="dim" title="No email on file">—</span>';
       }
@@ -3561,7 +3564,7 @@ html.embed #dashboard-wrap main{padding-top:18px;}
           const emailHtml = o.email ? '<a class="mailto" href="mailto:' + escHtml(o.email) + '">' + escHtml(o.email) + '</a>' : '<span class="dim">—</span>';
           let statusHtml = '<span class="status-badge status-cancelled">Cancelled</span>';
           if (isRecovered(o)) statusHtml = '<span class="status-stack">' + statusHtml + '<span class="status-badge status-recovered">↻ Recovered</span></span>';
-          const mailBtns = o.email ? '<button class="mail-btn mail-btn--apple mail-btn--sm" data-mail-pick onclick="__mailActions.pickLang(__cancRows[' + idx + '], this)">Mail</button>' : '<span class="dim">—</span>';
+          const mailBtns = (o.email && !isRecovered(o)) ? leadsLinkHtml(o) : '<span class="dim">—</span>';
           html.push('<tr class="row-cancelled"><td class="mono">' + escHtml(o.date) + '</td><td class="mono">' + escHtml(o.id || '—') + '</td><td>' + escHtml(o.customer || '—') + '</td><td class="mono" style="font-size:11.5px;">' + emailHtml + '</td><td>' + statusHtml + '</td><td class="num">' + fmtEur(o.revenue) + '</td><td>' + mailBtns + '</td></tr>');
         });
         html.push('</tbody></table></div>');
