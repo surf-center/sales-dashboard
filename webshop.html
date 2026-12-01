@@ -1225,7 +1225,7 @@ html.embed #dashboard-wrap main{padding-top:18px;}
   const WS_TARGETS_URL='https://script.google.com/macros/s/AKfycbwwuKuCE-DTa06jWj8CCGgr1wHFGEeXptOWReCs4nGFsRIBq8N2Gpt_PbR5RkWljrwd/exec';
   state.targets={};
   function loadWebshopTargets(){
-    fetch(WS_TARGETS_URL+'?action=getTargets').then(r=>r.json()).then(d=>{if(!d||d.error)return;const k=Object.keys(d).find(n=>n.toLowerCase()==='webshop');state.targets=k?d[k]:{};if(state.orders.length){renderTargetsWs();try{renderBars();}catch(e){}}}).catch(()=>{});
+    fetch(WS_TARGETS_URL+'?action=getTargets').then(r=>r.json()).then(d=>{if(!d||d.error)return;const k=Object.keys(d).find(n=>n.toLowerCase()==='webshop');state.targets=k?d[k]:{};if(state.orders.length){renderTargetsWs();try{renderBars();renderTrend();}catch(e){}}}).catch(()=>{});
   }
   loadWebshopTargets();
   function targetForPeriodWs(){
@@ -1648,7 +1648,7 @@ html.embed #dashboard-wrap main{padding-top:18px;}
       if (g === 'month' || g === 'range') td = Array.from({ length: 12 }, (_, i) => rv(fy, i + 1));
       else if (g === 'quarter') td = [0, 1, 2, 3].map(q => sumM(fy, [q * 3 + 1, q * 3 + 2, q * 3 + 3]));
       else if (g === 'year') td = yrs.map(y => sumM(y, [1,2,3,4,5,6,7,8,9,10,11,12]));
-      if (td && td.some(v => v != null)) datasets.push({ type: 'line', label: 'Target' + (g === 'year' ? '' : ' ' + fy), data: td, borderColor: '#007bff', borderWidth: 2, borderDash: [6, 5], pointRadius: 0, pointHoverRadius: 3, fill: false, tension: 0, spanGaps: false, order: -1 });
+      if (td && td.some(v => v != null)) datasets.push({ type: 'line', label: 'Target' + (g === 'year' ? '' : ' ' + fy), data: td, borderColor: '#007bff', backgroundColor: '#007bff', borderWidth: 2, borderDash: [6, 5], pointStyle: 'line', pointRadius: 14, pointHoverRadius: 16, pointBorderWidth: 3, fill: false, tension: 0, spanGaps: true, order: -1 });
     }
     charts[chartKey] = new Chart(document.getElementById(canvasId), {
       type: 'bar',
@@ -1981,6 +1981,12 @@ html.embed #dashboard-wrap main{padding-top:18px;}
         fill: false,
       });
     });
+    // Omzet-target (Webshop-rij) als stippellijn voor het nieuwste jaar
+    {
+      const fy = years[years.length - 1], T = state.targets || {};
+      const td = Array.from({ length: 12 }, (_, i) => { const v = T[fy + '-' + String(i + 1).padStart(2, '0')]; return v && v.revenue != null ? +v.revenue : null; });
+      if (td.some(v => v != null)) datasets.push({ label: 'Target ' + fy, data: td, borderColor: '#007bff', backgroundColor: '#007bff', borderWidth: 2, borderDash: [6, 5], pointStyle: 'line', pointRadius: 14, pointHoverRadius: 16, pointBorderWidth: 3, tension: 0, spanGaps: true, fill: false, _target: true });
+    }
     dc('trend');
     charts.trend = new Chart(document.getElementById('trendChart'), {
       type: 'line',
@@ -2004,7 +2010,7 @@ html.embed #dashboard-wrap main{padding-top:18px;}
     });
     const lg = document.getElementById('trendLegend');
     lg.innerHTML = datasets.map(d =>
-      '<div class="legend-item"><span class="legend-swatch" style="background:' + d.borderColor + ';"></span> ' + d.label + '</div>'
+      '<div class="legend-item"><span class="legend-swatch" style="' + (d._target ? 'background:none;border-top:2px dashed ' + d.borderColor + ';height:0;' : 'background:' + d.borderColor + ';') + '"></span> ' + d.label + '</div>'
     ).join('');
   }
   function buildWeeklySeries(){
@@ -4086,7 +4092,7 @@ html.embed #dashboard-wrap main{padding-top:18px;}
       });
       window.addEventListener('message', e => {
         if (e.origin !== location.origin || !e.data || e.data.type !== 'sc-webshop-targets') return;
-        state.targets = e.data.targets || {}; if (state.orders.length) { renderTargetsWs(); try { renderBars(); } catch (err) {} }
+        state.targets = e.data.targets || {}; if (state.orders.length) { renderTargetsWs(); try { renderBars(); renderTrend(); } catch (err) {} }
       });
       window.parent.postMessage({type:'sc-webshop-ready'}, location.origin);
     }
