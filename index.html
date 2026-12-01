@@ -743,6 +743,9 @@ function pairWebshopChildren(rows){
 function applyUsedCFix(r){
   const desc=r.description||'';
   if(r.cat==='garantie'){r.margin=0;r.mpct=0;r._marginRule='neutral';return r;}
+  // Losse kortingsregel (bv. "Marketing Deal - korting"): heeft geen inkoop, de hele korting gaat van de marge af.
+  // De extractie zet er 85% fallback-inkoop op; die hier terugdraaien (CSV blijft ruw).
+  if(/\b(korting|discount)\b/i.test(desc)&&!/^used/i.test(desc)){r.purchase=0;r.margin=r.selling;r.mpct=r.selling!==0?100:0;r._marginRule='korting';return r;}
   const isUsedC=/^used\s*c\b/i.test(desc);
   const isDiverse=/^div(erse|ers|ersen)?\b/i.test(desc);
   const isRepair=/^repar(atie|ation|atie|eer|ir)?\b/i.test(desc);
