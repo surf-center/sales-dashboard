@@ -2381,7 +2381,7 @@ function showView(v){
   if(web){
     const f=document.getElementById('webshopFrame');
     f.style.height='calc(100dvh - '+document.querySelector('#app > header').offsetHeight+'px)';
-    if(!f.getAttribute('src'))f.src='webshop.html?embed=1';
+    if(!f.getAttribute('src'))f.src='webshop.html?embed=1&v='+Date.now(); // altijd nieuwste versie (geen oude cache na deploy)
   }
 }
 document.querySelectorAll('#viewTabs .view-tab').forEach(b=>b.onclick=()=>showView(b.dataset.view));
