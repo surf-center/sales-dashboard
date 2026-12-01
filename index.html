@@ -161,6 +161,11 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
 .mc-field .mc-note2{font-size:10px;font-weight:900;color:#111;text-transform:uppercase;letter-spacing:.03em;line-height:1;margin-top:2px;}
 #calcModal input[type=number]::-webkit-outer-spin-button,#calcModal input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 #calcModal input[type=number]{-moz-appearance:textfield;appearance:textfield;}
+.mc-dsec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;}
+.mc-dsec>summary::-webkit-details-marker{display:none;}
+.mc-dsec>summary::after{content:'+';font-size:16px;font-weight:800;color:#007bff;width:26px;height:26px;border-radius:999px;background:#eef5ff;display:flex;align-items:center;justify-content:center;}
+.mc-dsec[open]>summary::after{content:'\2212';}
+.mc-dsec[open]>summary{margin-bottom:8px;}
 .mc-disc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px;border-radius:14px;background:#f4f5f7;}
 .mc-disc label{display:block;font-size:10px;font-weight:900;color:#111;text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mc-disc .mc-dwrap{display:flex;align-items:center;border:1px solid #e3e5e8;border-radius:12px;background:#fff;height:44px;padding:0 12px;}
@@ -175,13 +180,6 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
 .mc-pill .v{font-size:24px;font-weight:900;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .mc-sub{display:flex;justify-content:space-between;gap:10px;margin-top:9px;padding:0 2px;font-size:12px;font-weight:600;color:rgba(255,255,255,.85);}
 .mc-sub b{color:#fff;font-weight:800;}
-.mc-target{display:flex;align-items:center;gap:10px;}
-.mc-target .mc-dwrap{width:96px;flex:none;display:flex;align-items:center;border:1px solid #d8d8d8;border-radius:14px;background:#fff;min-height:46px;padding:0 12px;}
-.mc-target .mc-dwrap:focus-within{border-color:#007bff;box-shadow:0 0 0 3px rgba(0,123,255,.08);}
-.mc-target input{width:100%;min-width:0;border:none;outline:none;background:transparent;font-family:'Poppins',sans-serif;font-size:18px;font-weight:900;color:#111;}
-.mc-target .mc-unit{font-size:12px;font-weight:800;color:#4b5b73;}
-.mc-target-out{font-size:12px;color:#4b5b73;line-height:1.45;}
-.mc-target-out b{color:#111;font-size:14px;font-weight:900;}
 .mc-toolbar{display:flex;align-items:center;gap:10px;padding:12px 18px 16px;border-top:1px solid #f1f1f1;}
 .mc-linkbtn{flex:1;display:flex;align-items:center;justify-content:center;height:42px;border-radius:14px;background:#eef5ff;border:1px solid #d7e7ff;color:#007bff;font-size:14px;font-weight:800;text-decoration:none;}
 .mc-linkbtn:hover{background:#e2eeff;}
@@ -613,21 +611,14 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
           <div class="mc-sub"><span>Net excl. <b id="mcNet">-</b></span><span>Cost <b id="mcCost">-</b></span></div>
         </div>
       </div>
-      <div class="mc-sec">
-        <div class="mc-title">Discount</div>
+      <details class="mc-sec mc-dsec" id="mcDiscSec">
+        <summary class="mc-title">Discount</summary>
         <div class="mc-disc">
           <div><label for="mcPCond">Condition</label><div class="mc-dwrap"><input id="mcPCond" type="number" inputmode="decimal" step="0.1" min="0" placeholder="0"><span class="mc-unit">%</span></div></div>
           <div><label for="mcShip">Shipping</label><div class="mc-dwrap"><input id="mcShip" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0"><span class="mc-unit">&euro;</span></div></div>
           <div><label for="mcDisc">Discount</label><div class="mc-dwrap"><input id="mcDisc" type="number" inputmode="decimal" step="1" min="0" placeholder="0"><span class="mc-unit">%</span></div></div>
         </div>
-      </div>
-      <div class="mc-sec">
-        <div class="mc-title">Target margin</div>
-        <div class="mc-target">
-          <div class="mc-dwrap"><input id="mcTarget" type="number" inputmode="decimal" step="1" min="0" max="99" placeholder="25"><span class="mc-unit">%</span></div>
-          <div class="mc-target-out" id="mcTargetOut">Vul een doelmarge in voor de minimale verkoopprijs.</div>
-        </div>
-      </div>
+      </details>
     </div>
     <div class="mc-toolbar">
       <a class="mc-linkbtn" id="mcOpenTool" href="https://surf-center.github.io/calculator/" target="_blank" rel="noopener">Open margin tool &#8599;</a>
@@ -927,7 +918,7 @@ function applyUsedCFix(r){
   }else if(isSponsor){
     if(absS>0){r.purchase=Math.round(absS*.90*100)/100*sign;r.margin=Math.round(absS*.10*100)/100*sign;r.mpct=10;r._marginRule='sponsor';}
     else{r._marginRule='real';}
-  }else if(!isShip&&(r.purchase===0||(absS>0&&r.purchase>0&&r.margin/r.selling>0.50))){
+  }else if(!isShip&&(r.purchase===0||(absS>0&&r.purchase>0&&r.margin/r.selling>0.50&&!/^used\b/i.test(desc)))){ // >50% marge = verdacht, behalve USED (goedkoop ingeruild)
     if(absS>0){r.purchase=Math.round(absS*.85*100)/100*sign;r.margin=Math.round(absS*.15*100)/100*sign;r.mpct=15;r._marginRule='no-inkoop';}
   }else{r._marginRule='real';}
   return r;
@@ -1985,7 +1976,7 @@ function mcFill(){
   const r=calcCur;if(!r)return;
   const n=r.amount>0?r.amount:1;
   document.getElementById('mcPur').value=isEstRow(r)?'':((Math.round(Math.abs(r.purchase)/n*100)/100)||''); // onbekend = leeg
-  document.getElementById('mcSell').value=Math.round(Math.abs(r.selling)/n*MC_VAT)||'';
+  document.getElementById('mcSell').value=(MC_VAT===1?Math.round(Math.abs(r.selling)/n*100)/100:Math.round(Math.abs(r.selling)/n*MC_VAT))||''; // USED: exact op de cent
   ['mcPCond','mcShip','mcDisc'].forEach(id=>document.getElementById(id).value='');
   mcCalc();
 }
@@ -2001,12 +1992,6 @@ function mcCalc(){
   document.getElementById('mcSummary').classList.toggle('neg',ok&&m<0);
   {const q=new URLSearchParams();if(pur>0)q.set('p',pur);if(MC_VAT===1){q.set('tm','margin');if(sellIn>0)q.set('se',sellIn);}else{q.set('tm','vat');if(sellIn>0)q.set('s',sellIn);}
    q.set('pdp',pc);q.set('dp',disc);q.set('sh',ship);document.getElementById('mcOpenTool').href='https://surf-center.github.io/calculator/?'+q.toString();}
-  const t=document.getElementById('mcTarget').value.trim(),tp=parseFloat(t),out=document.getElementById('mcTargetOut');
-  if(t===''||!Number.isFinite(tp)||cost<=0){out.textContent='Vul een doelmarge in voor de minimale verkoopprijs.';return;}
-  const p=Math.min(Math.max(tp,0),99),needNet=cost/(1-p/100);
-  // net is na korting; minimale prijs vóór korting, naar boven afgerond (zoals de calculator)
-  const minIn=Math.ceil(needNet/(1-disc/100)*MC_VAT-1e-9),lbl=MC_VAT===1?'':' incl.';
-  out.innerHTML='Min. verkoopprijs'+lbl+(disc>0?' (vóór '+disc+'% korting)':'')+': <b>'+mcEur(minIn)+'</b>'+(sellIn>0?'<br>Max. korting op '+mcEur(sellIn)+': <b>'+Math.max(0,Math.floor((1-needNet*MC_VAT/sellIn)*1000)/10).toString().replace('.',',')+'%</b>':'');
 }
 function openCalc(r){
   calcCur=r;
@@ -2019,8 +2004,9 @@ function openCalc(r){
   let note='';
   if(isUsedC)note='<span class="mc-note info">Consignatie: vaste marge over het verkoopbedrag</span>';
   else if(/webshop/.test(rule))note='<span class="mc-note info">Webshoporder: inkoop uit de variant-regel</span>';
-  document.getElementById('mcCtx').innerHTML=(n>0?'<b>'+n+'×</b> verkocht in '+esc(pLabel())+' &middot; gem. <b>'+mcEur(Math.abs(r.selling)/n*MC_VAT)+'</b>'+(MC_VAT===1?'':' incl. ('+mcEur(Math.abs(r.selling)/n)+' excl.)')+' &middot; inkoop <b>'+(est?'-':mcEur(Math.abs(r.purchase)/n))+'</b> &middot; marge <b>'+(est?'-':r.mpct.toFixed(1).replace('.',',')+'%')+'</b>':'Geen stuks verkocht in '+esc(pLabel())+'; bedragen zijn totalen.')+(note?'<br>'+note:'');
+  document.getElementById('mcCtx').innerHTML=(n>0?'<b>'+n+'×</b> verkocht in '+esc(pLabel())+'<br>gem. <b>'+mcEur(Math.abs(r.selling)/n*MC_VAT)+'</b>'+(MC_VAT===1?'':' incl. ('+mcEur(Math.abs(r.selling)/n)+' excl.)')+' &middot; inkoop <b>'+(est?'-':mcEur(Math.abs(r.purchase)/n))+'</b> &middot; marge <b>'+(est?'-':r.mpct.toFixed(1).replace('.',',')+'%')+'</b>':'Geen stuks verkocht in '+esc(pLabel())+'; bedragen zijn totalen.')+(note?'<br>'+note:'');
   mcFill();
+  document.getElementById('mcDiscSec').open=false;
   document.getElementById('calcModal').classList.remove('hidden');
 }
 function closeCalc(){document.getElementById('calcModal').classList.add('hidden');}
@@ -2028,7 +2014,7 @@ document.getElementById('artBody').addEventListener('click',e=>{const tr=e.targe
 document.getElementById('calcModalClose').onclick=closeCalc;
 document.getElementById('calcModal').addEventListener('click',e=>{if(e.target.id==='calcModal')closeCalc();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('calcModal').classList.contains('hidden'))closeCalc();});
-['mcPur','mcPCond','mcShip','mcSell','mcDisc','mcTarget'].forEach(id=>document.getElementById(id).addEventListener('input',mcCalc));
+['mcPur','mcPCond','mcShip','mcSell','mcDisc'].forEach(id=>document.getElementById(id).addEventListener('input',mcCalc));
 document.getElementById('mcReset').onclick=mcFill;
 function renderTable(){let rows=filtered().filter(r=>!/^webshop-child/.test(r._marginRule||'')&&!(r.cat==='verkoop'&&r.selling===0&&r.purchase===0&&r.margin===0)); // variant-regels van webshoporders en lege 0-regels niet tonen
 if(S.typeFilter)rows=rows.filter(r=>prodType(r)===S.typeFilter);if(S.brandFilter){const bf=S.brandFilter.toLowerCase();rows=rows.filter(r=>(r.description||'').toLowerCase().includes(bf));}if(S.categoryFilter){rows=rows.filter(r=>r.category===S.categoryFilter);if(!rows.length&&S.catRows&&S.catRows.length){const sel=activeSelectedEmps();const agg=S.catRows.filter(r=>matchPeriod(r)&&sel.includes(r.employee)&&r.category===S.categoryFilter).reduce((s,r)=>s+r.selling,0);document.getElementById('artSub').textContent='0 products - '+pLabel()+selectedLabel();document.getElementById('artBody').innerHTML='<tr><td colspan="8">Geen artikel-detail beschikbaar voor "'+esc(S.categoryFilter)+'" in deze periode (categorie-totaal: '+fmtFull(agg)+'). Count-IT geeft voor sommige categorie/periode-combinaties geen artikelniveau terug.</td></tr>';return;}}const q=S.artSearch.toLowerCase().trim();if(q)rows=rows.filter(r=>(r.article+' '+r.description+' '+r.employee+' '+r.cat).toLowerCase().includes(q));const{col,dir}=S.artSort;const mult=dir==='asc'?1:-1;const sortVal=r=>{const ds=Math.abs(r.selling);if(col==='selling')return ds;if(col==='purchase')return Math.abs(r.purchase);if(col==='margin')return r.margin;if(col==='mpct')return r.mpct;if(col==='amount')return r.amount;if(col==='article')return r.article||'';if(col==='description')return r.description||'';return ds;};rows=[...rows].sort((a,b)=>{const co=['verkoop','consignatie','occasion','garantie','verzending'];const ca=co.indexOf(a.cat),cb=co.indexOf(b.cat);if(ca!==cb)return ca-cb;const av=sortVal(a),bv=sortVal(b);return(av<bv?-1:av>bv?1:0)*mult;});document.querySelectorAll('#artTable th.sortable').forEach(th=>{th.classList.remove('sort-asc','sort-desc');if(th.dataset.sort===S.artSort.col)th.classList.add(S.artSort.dir==='asc'?'sort-asc':'sort-desc');});if(!rows.length){document.getElementById('artSub').textContent='0 products - '+pLabel()+selectedLabel();document.getElementById('artBody').innerHTML='<tr><td colspan="8">No data</td></tr>';return;}const CO=['verkoop','consignatie','occasion','garantie','verzending'];const CM={verkoop:{label:'Sales',color:'#0f172a',bg:'',bdg:''},consignatie:{label:'Consignment buy-in',color:'#0d9488',bg:'#f0fdfa',bdg:'bdg-t'},occasion:{label:'Trade-in buy-in',color:'#7c3aed',bg:'#faf5ff',bdg:'bdg-p'},verzending:{label:'Shipping',color:'#d97706',bg:'#fffbeb',bdg:'bdg-y'},garantie:{label:'Warranty',color:'#64748b',bg:'#f8fafc',bdg:''}};const grouped={};CO.forEach(c=>grouped[c]=[]);rows.forEach(r=>{(grouped[r.cat]||grouped.verkoop).push(r);});CO.forEach(c=>{const bmap={};grouped[c].forEach(r=>{const k=r.article;if(bmap[k]){bmap[k].amount+=r.amount;bmap[k].purchase+=r.purchase;bmap[k].selling+=r.selling;bmap[k].mSell=(bmap[k].mSell||0)+(r.mSell||0);bmap[k]._noCost=bmap[k]._noCost&&!!r._noCost;bmap[k].margin+=r.margin;bmap[k]._cnt++;if(!bmap[k]._emps.includes(r.employee))bmap[k]._emps.push(r.employee);}else{bmap[k]={...r,_cnt:1,_emps:[r.employee]};}});grouped[c]=Object.values(bmap).map(r=>{const ms=r.mSell!=null?r.mSell:r.selling;r.mpct=ms!==0?(r.margin/ms*100):0;if(r._emps.length>1)r._empLabel=r._emps.map(e=>e.split(' ')[0]).join(', ');return r;});});const bTotal=CO.reduce((s,c)=>s+grouped[c].length,0);document.getElementById('artSub').textContent=bTotal+' products - '+pLabel()+selectedLabel();calcRows=grouped.verkoop;let html='';CO.forEach(catKey=>{const grp=grouped[catKey];if(!grp.length)return;const meta=CM[catKey];const tS=catKey==='verkoop'?grp.reduce((s,r)=>s+r.selling,0):grp.reduce((s,r)=>s+neutralVal(r,'selling'),0);const tP=catKey==='verkoop'?grp.reduce((s,r)=>s+r.purchase,0):grp.reduce((s,r)=>s+neutralVal(r,'purchase'),0);const tM=grp.reduce((s,r)=>s+(catKey==='verkoop'?r.margin:0),0);const mp=tS>0&&catKey==='verkoop'?(tM/tS*100):null;html+='<tr style="background:'+(meta.bg||'var(--surface2)')+';border-top:2px solid '+meta.color+'22;"><td colspan="3" style="padding:8px 11px;font-size:11px;font-weight:700;color:'+meta.color+';">'+meta.label+' <span style="font-weight:500;color:var(--muted)">('+grp.length+' regel'+(grp.length!==1?'s':'')+')</span>'+(catKey!=='verkoop'?'<span style="font-size:10px;margin-left:8px;color:var(--muted2)">neutral</span>':'')+'</td><td class="num" style="padding:8px 11px;font-size:11px;font-weight:700;color:'+meta.color+';">-</td><td class="num" style="padding:8px 11px;font-size:11px;font-weight:700;color:'+meta.color+';">'+fmtFull(tP)+'</td><td class="num" style="padding:8px 11px;font-size:11px;font-weight:700;color:'+meta.color+';">'+fmtFull(tS)+'</td><td class="num" style="padding:8px 11px;font-size:11px;font-weight:700;color:'+meta.color+';">'+(catKey==='verkoop'?fmtFull(tM):'-')+'</td><td class="num" style="padding:8px 11px;font-size:11px;font-weight:700;color:'+meta.color+';">'+(mp!==null?mp.toFixed(1)+'%':'-')+'</td></tr>';grp.forEach((r,ri)=>{const dS=Math.abs(r.selling);const dP=Math.abs(r.purchase);const ec=empColor(r.employee);const mc=r.mpct>=25?'bdg-g':r.mpct>=10?'bdg-y':'bdg-r';const est=catKey==='verkoop'&&isEstRow(r);html+='<tr'+(catKey==='verkoop'?' data-ci="'+ri+'" title="Open margecalculator"':'')+' style="'+(meta.bg?'background:'+meta.bg+';':'')+'opacity:.95;"><td><span style="font-size:11px;font-weight:700;color:'+ec+'">'+esc(r._empLabel||r.employee.split(' ')[0])+'</span></td><td style="font-family:monospace;font-size:11px">'+esc((r.article||'').replace(/^EXCHANGE:/,''))+(r._cnt>1?' <span style="font-size:10px;padding:1px 4px;background:var(--surface2);border-radius:3px;color:var(--muted);font-family:var(--font);">\u00D7'+r._cnt+'</span>':'')+'</td><td>'+esc(r.description)+'</td><td class="num">'+r.amount+'</td><td class="num">'+(est?'<span style="color:var(--muted2)">-</span>':fmtFull(dP))+'</td><td class="num" style="color:'+meta.color+';'+(catKey==='verkoop'?'':'font-style:italic;')+'"><b>'+fmtFull(dS)+'</b></td><td class="num">'+(catKey==='verkoop'?(est?'<span style="color:var(--muted2)">-</span>':fmtFull(r.margin)):'<span style="color:var(--muted2)">-</span>')+'</td><td class="num">'+(catKey==='verkoop'?(est?'<span style="color:var(--muted2)">-</span>':'<span class="bdg '+mc+'">'+r.mpct.toFixed(1)+'%</span>'):'<span class="bdg '+meta.bdg+'">'+meta.label.split(' ')[0]+'</span>')+'</td></tr>';});});document.getElementById('artBody').innerHTML=html;}
