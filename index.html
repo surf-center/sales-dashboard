@@ -685,7 +685,7 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
     <input type="text" id="targetsApiUrlInput" style="display:none;">
     <div class="modal-body">
       <table class="tbl" id="targetsTable">
-        <thead><tr><th>Maand</th><th class="num">Revenue target</th><th class="num">Marge target</th></tr></thead>
+        <thead><tr><th>Maand</th><th class="num">Revenue target</th><th class="num">Marge %</th><th class="num">Marge target</th></tr></thead>
         <tbody id="targetsTableBody"></tbody>
         <tfoot id="targetsTableFoot"></tfoot>
       </table>
@@ -2152,6 +2152,7 @@ function renderTargetsFoot(){
   foot.innerHTML='<tr style="background:var(--surface2);font-weight:700;border-top:2px solid var(--border-strong);">'
     +'<td>Jaar totaal '+targetsModalYear+'</td>'
     +'<td class="num">'+(t.anyRevenue?fmtE(t.revenue):'-')+'</td>'
+    +'<td class="num">'+(t.anyRevenue&&t.anyMargin&&t.revenue?(t.margin/t.revenue*100).toFixed(1)+'%':'-')+'</td>'
     +'<td class="num">'+(t.anyMargin?fmtE(t.margin):'-')+'</td></tr>';
 }
 function renderTargetsModalTable(){
@@ -2162,9 +2163,12 @@ function renderTargetsModalTable(){
   body.innerHTML=MONTHS.map((name,i)=>{
     const key=targetsModalYear+'-'+String(i+1).padStart(2,'0');
     const v=et[key]||{};
+    const pctV=(v.revenue&&v.margin!=null)?Math.round(v.margin/v.revenue*1000)/10:'';
     return '<tr data-key="'+key+'"><td>'+name+'</td>'
-      +'<td class="num"><input type="number" class="tgt-input" data-field="revenue" value="'+(v.revenue!=null?v.revenue:'')+'" placeholder="-" style="width:110px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12px;"></td>'
-      +(empKey==='Webshop'?'<td class="num" style="color:var(--muted2);">-</td></tr>':'<td class="num"><input type="number" class="tgt-input" data-field="margin" value="'+(v.margin!=null?v.margin:'')+'" placeholder="-" style="width:110px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12px;"></td></tr>');
+      +'<td class="num"><input type="number" class="tgt-input" data-field="revenue" value="'+(v.revenue!=null?v.revenue:'')+'" placeholder="-" style="width:96px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12px;"></td>'
+      +(empKey==='Webshop'?'<td class="num" style="color:var(--muted2);">-</td><td class="num" style="color:var(--muted2);">-</td></tr>'
+        :'<td class="num"><input type="number" class="tgt-pct" step="0.1" value="'+pctV+'" placeholder="%" title="Marge % van de revenue target; past de marge target aan" style="width:62px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 6px;font-size:12px;background:var(--surface2);"></td>'
+        +'<td class="num"><input type="number" class="tgt-input" data-field="margin" value="'+(v.margin!=null?v.margin:'')+'" placeholder="-" style="width:96px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12px;"></td></tr>');
   }).join('');
   renderTargetsFoot();
 }
@@ -2441,6 +2445,17 @@ document.getElementById('targetsEmpSelect').onchange=e=>switchTargetsModalEmp(e.
 document.getElementById('targetsYearPrev').onclick=()=>switchTargetsModalYear(targetsModalYear-1);
 document.getElementById('targetsYearNext').onclick=()=>switchTargetsModalYear(targetsModalYear+1);
 document.getElementById('targetsTableBody').addEventListener('input',handleTargetInputChange);
+// Marge % in het targetscherm: % invullen = marge target herberekenen (revenue x %); revenue wijzigen met % ingevuld = marge mee; marge wijzigen = % bijwerken
+document.getElementById('targetsTableBody').addEventListener('input',e=>{
+  const tr=e.target.closest('tr');if(!tr)return;
+  const rev=tr.querySelector('.tgt-input[data-field="revenue"]'),mar=tr.querySelector('.tgt-input[data-field="margin"]'),pct=tr.querySelector('.tgt-pct');
+  if(!rev||!mar||!pct)return;
+  const r=parseFloat(rev.value),p=parseFloat(pct.value),m=parseFloat(mar.value);
+  const setMargin=v=>{mar.value=v;handleTargetInputChange({target:mar});};
+  if(e.target===pct){if(Number.isFinite(r)&&Number.isFinite(p))setMargin(Math.round(r*p/100));}
+  else if(e.target===rev){if(Number.isFinite(r)&&Number.isFinite(p)&&pct.value!=='')setMargin(Math.round(r*p/100));}
+  else if(e.target===mar){pct.value=(Number.isFinite(r)&&r&&Number.isFinite(m))?Math.round(m/r*1000)/10:'';}
+});
 document.getElementById('targetsSaveBtn').onclick=saveCurrentTargets;
 document.querySelectorAll('.grain-chip').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.grain-chip').forEach(x=>x.classList.remove('active'));b.classList.add('active');
