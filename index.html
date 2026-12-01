@@ -2377,7 +2377,7 @@ function showView(v){
   document.querySelector('#app > main').style.display=web?'none':'';
   document.getElementById('webshopView').classList.toggle('active',web);
   document.querySelectorAll('#viewTabs .view-tab').forEach(b=>b.classList.toggle('active',b.dataset.view===(web?'webshop':'sales')));
-  const t=document.getElementById('btnTargets');if(t)t.style.display=(isAdmin()&&!web)?'':'none';
+  const t=document.getElementById('btnTargets');if(t)t.style.display=isAdmin()?'':'none'; // ook in de Webshop-tab (opent dan op Webshop)
   if(web){
     const f=document.getElementById('webshopFrame');
     f.style.height='calc(100dvh - '+document.querySelector('#app > header').offsetHeight+'px)';
@@ -2438,7 +2438,7 @@ document.getElementById('catRows').addEventListener('click',e=>{
   document.getElementById('kLinesCard').scrollIntoView({block:'center',behavior:'smooth'});
 });
 document.getElementById('btnLogout').onclick=()=>{setWebshopData(null);S.rows=[];S.catRows=[];S.selectedEmps=null;S.targets={};S.brandRows=[];S.brandFilter='';S.categoryFilter='';S.yoyYears=null;populateBrandFilterSelect();loggedInEmployee=null;loggedInCode=null;document.getElementById('app').classList.remove('active');document.getElementById('gate').classList.add('hidden');document.getElementById('loginGate').style.display='flex';document.getElementById('loginCodeInput').value='';document.getElementById('loginCodeInput').focus();};
-document.getElementById('btnTargets').onclick=openTargetsModal;
+document.getElementById('btnTargets').onclick=()=>{if(document.getElementById('webshopView').classList.contains('active'))targetsModalEmp='Webshop';openTargetsModal();};
 document.getElementById('targetsModalClose').onclick=closeTargetsModal;
 document.getElementById('targetsModal').addEventListener('click',e=>{if(e.target.id==='targetsModal')closeTargetsModal();});
 document.getElementById('targetsEmpSelect').onchange=e=>switchTargetsModalEmp(e.target.value);
