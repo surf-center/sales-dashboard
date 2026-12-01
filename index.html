@@ -66,18 +66,9 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
 @media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,1fr);}}
 @media(max-width:650px){.kpi-grid{grid-template-columns:1fr;}}
 .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:24px 26px;}
-.kpi-mix{grid-column:span 5;padding:18px 22px;}
-.kmix{margin-top:8px;font-size:13px;}
-.kmix-row{display:grid;grid-template-columns:1.2fr 1fr .7fr 1fr .8fr;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums;align-items:baseline;}
-.kmix-row span:not(.n){text-align:right;}
-.kmix-row .n{font-weight:700;color:var(--text);}
-.kmix-row .m{color:var(--muted);}
-.kmix-row .b{font-weight:800;}
-.kmix-h{border-top:none;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted2);padding-top:0;}
-.kmix-nc{color:var(--muted);}
-.kmix-nc .n{color:var(--muted);font-weight:500;font-style:italic;padding-left:10px;}
-@media(max-width:1300px){.kpi-mix{grid-column:span 2;}}
-@media(max-width:650px){.kpi-mix{grid-column:span 1;}}
+.kpi-tsub{margin-top:8px;font-size:12px;color:var(--muted);line-height:1.55;}
+.kpi-tsub b{color:var(--text);font-weight:700;}
+.kpi-tsub .nc{font-style:italic;color:var(--muted2);}
 .kpi-lbl{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin-bottom:10px;}
 .kpi-val{font-size:32px;font-weight:800;letter-spacing:-.8px;font-variant-numeric:tabular-nums;}
 .kpi-sub{font-size:11px;color:var(--muted);margin-top:7px;}
@@ -249,9 +240,7 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
   .card,.cmp-card{padding:16px 14px;}
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px;}
   .kpi{padding:14px;}
-  .kpi-mix{grid-column:1/-1;}
-  .kmix{font-size:12px;}
-  .kmix-row{grid-template-columns:1.1fr 1fr .6fr 1fr .7fr;gap:4px;}
+  .kpi-tsub{font-size:11px;}
   .kpi-val{font-size:22px;letter-spacing:-.4px;}
   .yoy-grid{grid-template-columns:1fr !important;}
   .split-grid{grid-template-columns:1fr !important;gap:14px !important;}
@@ -413,9 +402,20 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
         <div class="kpi-lbl">Credits</div>
         <div class="kpi-val" id="kCredits">-</div>
       </div>
-      <div class="kpi kpi-mix">
-        <div class="kpi-lbl">Mix &amp; marge per type</div>
-        <div id="kMix" class="kmix">-</div>
+      <div class="kpi kpi-type">
+        <div class="kpi-lbl">Regulier</div>
+        <div class="kpi-val" id="kT_reg">-</div>
+        <div class="kpi-tsub" id="kTs_reg"></div>
+      </div>
+      <div class="kpi kpi-type">
+        <div class="kpi-lbl">USED</div>
+        <div class="kpi-val" id="kT_used">-</div>
+        <div class="kpi-tsub" id="kTs_used"></div>
+      </div>
+      <div class="kpi kpi-type">
+        <div class="kpi-lbl">USED C</div>
+        <div class="kpi-val" id="kT_usedc">-</div>
+        <div class="kpi-tsub" id="kTs_usedc"></div>
       </div>
     </div>
     <!-- KPI detail panel -->
@@ -1062,17 +1062,15 @@ function renderKpis(){
   renderMixCard(a);
   renderBreakdownCards(a.cats,rows);
 }
-// Mix per producttype: omzet, aandeel, marge en marge % (over omzet met bekende inkoop). 'Zonder inkoop' = omzet die niet in de marge telt.
+// Omzet en marge per producttype als KPI-blokken. Marge % = marge / omzet met bekende inkoop; "zonder inkoop" telt niet mee in de marge.
 function renderMixCard(a){
-  const el=document.getElementById('kMix');if(!el)return;
   const t=a.cats.verkoop.typ,tot=a.selling;
-  if(!tot){el.textContent='-';return;}
-  const pc=v=>(tot?v/tot*100:0).toFixed(0)+'%';
-  const row=(lbl,o,cls)=>`<div class="kmix-row${cls?' '+cls:''}"><span class="n">${lbl}</span><span>${fmtE(o.sell)}</span><span class="m">${pc(o.sell)}</span><span>${o.mgn==null?'-':fmtE(o.mgn)}</span><span class="b">${o.msell?((o.mgn/o.msell*100).toFixed(1)+'%'):'-'}</span></div>`;
-  const noCost=tot-a.mSell;
-  el.innerHTML=`<div class="kmix-row kmix-h"><span></span><span>Omzet</span><span>Aandeel</span><span>Marge</span><span>Marge %</span></div>`
-    +row('Regulier',t.reg)+row('USED',t.used)+row('USED C',t.usedc)
-    +(Math.abs(noCost)>=1?row('waarvan zonder inkoop',{sell:noCost,mgn:null,msell:0},'kmix-nc'):'');
+  for(const k of ['reg','used','usedc']){
+    const o=t[k],v=document.getElementById('kT_'+k),sub=document.getElementById('kTs_'+k);if(!v||!sub)continue;
+    v.textContent=fmtE(o.sell);
+    const share=tot?Math.round(o.sell/tot*100)+'% van omzet':'',nc=o.sell-o.msell;
+    sub.innerHTML=(share?'<div>'+share+'</div>':'')+'<div>Marge <b>'+fmtE(o.mgn)+'</b> &middot; <b>'+(o.msell?(o.mgn/o.msell*100).toFixed(1)+'%':'-')+'</b></div>'+(Math.abs(nc)>=1?'<div class="nc">waarvan zonder inkoop '+fmtE(nc)+'</div>':'');
+  }
 }
 function renderBreakdownCards(cats,rows){
   const vk=cats.verkoop,sh=cats.verzending,co=cats.consignatie,oc=cats.occasion,ga=cats.garantie;
