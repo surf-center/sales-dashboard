@@ -720,13 +720,14 @@ function pairWebshopChildren(rows){
       if(!(one?take(c,[one]):take(c,tier)))left.push(c);
     }
     for(const p of g.par)if(p.used>0)p.rule='webshop-pair';
-    // restjes: alleen als deze groep duidelijk webshop-facturen is (>=80% gekoppeld), naar verhouding over
-    // overgebleven fallback-ouders met hetzelfde teken, zodat het totaal van deze maand klopt
+    // restjes: in een duidelijke webshop-groep (>=80% gekoppeld) hoort een niet-gekoppelde child bij een van de
+    // overgebleven ouders, die al 85%-geschatte inkoop hebben. Child neutraal maken (niet dubbel tellen); ouders
+    // houden hun schatting. NIET de child-kosten over ouders verdelen: dat haalde hun 85% weg (74%-marge-bug).
     const matched=g.kid.length-left.length;
     if(left.length&&matched>=0.8*g.kid.length){
-      for(const sg of [true,false]){
-        const lk=left.filter(c=>(c.amount>0)===sg),lp=g.par.filter(p=>p.sign===sg&&!p.rule);
-        for(const c of lk)if(lp.length&&take(c,lp))for(const p of lp)p.rule='webshop-pool';
+      for(const c of left){
+        if(!g.par.some(p=>p.sign===(c.amount>0)&&!p.rule))continue;
+        c.purchase=0;c.margin=0;c.mpct=0;c.amount=0;c._marginRule='webshop-child-est';
       }
     }
     for(const p of g.par){
