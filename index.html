@@ -318,6 +318,10 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
     </div>
     <div class="hdr-spacer"></div>
     <div style="display:flex;gap:7px;align-items:center;">
+      <button class="hdr-btn" id="btnUnlinked" title="Ongekoppelde varianten" style="display:none;position:relative;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span id="unlinkedCnt" style="position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#d97706;color:#fff;font-size:9.5px;font-weight:700;line-height:16px;text-align:center;"></span>
+      </button>
       <button class="hdr-btn" id="btnTargets" title="Targets instellen">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/></svg>
       </button>
@@ -670,6 +674,21 @@ main{padding:22px 28px 56px;max-width:1400px;margin:0 auto;}
     </div>
   </div>
 </div>
+<div id="unlinkedModal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><div class="modal-title">Ongekoppelde varianten</div><div id="unlinkedSub" style="font-size:12px;color:var(--muted);margin-top:2px;"></div></div>
+      <button class="modal-close" id="unlinkedModalClose">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5;">Webshoporders staan in Count-IT als verkoopregel (zonder inkoop) + variantregel (barcode, met inkoop). Deze variantregels konden niet aan een verkoopregel gekoppeld worden. Ze tellen als losse kostenregel mee in de marge (voorzichtig), zodat er niets stil wegvalt. Oorzaak meestal: andere naam in verkoop- en variantregel, of verkoop ver onder inkoop.</div>
+      <table class="tbl" id="unlinkedTable">
+        <thead><tr><th>Maand</th><th>Wie</th><th>Variant</th><th class="num">Stuks</th><th class="num">Inkoop</th><th>Status</th></tr></thead>
+        <tbody id="unlinkedBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
 <div id="targetsModal" class="modal-overlay hidden">
   <div class="modal-card">
     <div class="modal-head">
@@ -830,7 +849,8 @@ function categorize(r){
 // child wordt neutraal. Werkt voor iedereen die webshoporders factureert (ook creditnota's). CSV blijft ruw.
 const WS_STOP=new Set(['men','women','wms','unisex','black','white','grey','blue','red','the','and','with','v2']);
 const WS_PROMO=new Set(['deal','deals','weeks','week','mega','sale','outlet','actie','friday','cyber','new','nieuw','set','package']);
-function wsToks(s){return String(s||'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);}
+// merk-aliassen: zelfde merk onder andere naam in ouder- en variantregel (Gaastra Vapor vs GA-Sails Vapor 8.4)
+function wsToks(s){return String(s||'').toLowerCase().replace(/\bgaastra\b/g,'ga sails').split(/[^a-z0-9]+/).filter(Boolean);}
 function pairWebshopChildren(rows){
   const groups=new Map();
   for(const r of rows){
@@ -840,7 +860,7 @@ function pairWebshopChildren(rows){
     const desc=r.description||'';
     if(/^(used|inruil|div)/i.test(desc)||/shipping|verzend|payment provider/i.test(desc))continue;
     const kidPur=r.selling===0?(r.purchase||r._rawPur||0):0;
-    if(r.selling===0&&kidPur!==0&&r.amount!==0){r._kidPur=kidPur;r._kidAmt=r.amount;g.kid.push(r);}
+    if(r.selling===0&&kidPur!==0&&r.amount!==0){r._kidPur=kidPur;r._kidAmt=r.amount;r._isKid=true;g.kid.push(r);}
     else if(r.selling!==0&&(r._marginRule==='no-inkoop'||Math.abs(Math.abs(r.purchase)-Math.round(Math.abs(r.selling)*85)/100)<0.015)){ // 85%-fallback (dashboard of extractie)
       // actienaam na '|' weg, actiewoorden en jaartallen tellen niet mee (BLACK DEAL, MEGA DEAL, 2026 vs 2025)
       const t=wsToks(desc.split('|')[0]).filter(x=>!WS_STOP.has(x)&&!WS_PROMO.has(x)&&!/^(19|20)\d\d$/.test(x)&&!/^bd\d+$/.test(x));
@@ -874,6 +894,8 @@ function pairWebshopChildren(rows){
       // beste score, bij gelijke score de meest specifieke naam (meeste woorden), bv. "E_Pace HD" boven "E_Pace"
       const best=Math.max(...cands.map(x=>x.sc)),bh=Math.max(...cands.filter(x=>x.sc>=best-1e-9).map(x=>x.hits));
       const tier=cands.filter(x=>x.sc>=best-1e-9&&x.hits===bh).map(x=>x.p);
+      // gratis/actie-artikel (bv. Black Weeks-sokken voor €0,37): bij volledige naammatch de 2x-cap niet toepassen, anders blijft de echte inkoop (€7) los staan
+      if(best>=1-1e-9)for(const p of tier)if(Math.abs(p.r.selling)/Math.max(1,Math.abs(p.r.amount))<2)p.cap=1e9;
       // eerst één ouder die past, anders verdelen over alle even goede ouders (n stuks child -> n orderregels)
       tier.sort((a,b)=>(b.cap-b.used)-(a.cap-a.used));
       const ka=Math.abs(c.amount)||1,one=tier.find(p=>p.used+kp<=p.cap&&p.uleft>=ka-0.01);
@@ -883,7 +905,7 @@ function pairWebshopChildren(rows){
         // alleen de stuks van deze ouders toewijzen, de rest gaat naar de 2e ronde
         const unit=c._kidPur/ka,part=unit*tierUnits,room=tier.reduce((s,p)=>s+(p.cap-p.used),0);
         if(room>=Math.abs(part)-0.01){
-          for(const p of tier){const sh=(p.cap-p.used)/room;p.used+=Math.abs(part)*sh;p.pur+=part*sh;p.uleft=0;p.kids.push({d:c.description,a:c.article,u:tierUnits*sh,pur:part*sh,sell:p.r.selling/Math.max(1,Math.abs(p.r.amount))*tierUnits*sh,emp:c.employee,date:c.date});}
+          for(const p of tier){const sh=tierUnits>0?p.uleft/tierUnits:(p.cap-p.used)/room;p.used+=Math.abs(part)*sh;p.pur+=part*sh;p.uleft=0;p.kids.push({d:c.description,a:c.article,u:tierUnits*sh,pur:part*sh,sell:p.r.selling/Math.max(1,Math.abs(p.r.amount))*tierUnits*sh,emp:c.employee,date:c.date});}
           c._kidPur-=part;c.amount=(c.amount>0?1:-1)*(ka-tierUnits);
           if(c.amount>0){c.purchase=c._kidPur;c.margin=-c._kidPur;}
         }
@@ -911,13 +933,9 @@ function pairWebshopChildren(rows){
     // restjes: in een duidelijke webshop-groep (>=80% gekoppeld) hoort een niet-gekoppelde child bij een van de
     // overgebleven ouders, die al 85%-geschatte inkoop hebben. Child neutraal maken (niet dubbel tellen); ouders
     // houden hun schatting. NIET de child-kosten over ouders verdelen: dat haalde hun 85% weg (74%-marge-bug).
-    const matched=g.kid.length-left.length;
-    if(left.length&&matched>=0.8*g.kid.length){
-      for(const c of left){
-        if(!g.par.some(p=>p.sign===(c.amount>0)&&!p.rule))continue;
-        c.purchase=0;c.margin=0;c.mpct=0;c.amount=0;c._marginRule='webshop-child-est';
-      }
-    }
+    // Ongekoppelde varianten NIET meer neutraal maken (dat verstopte echte kosten, bv. gratis sokken):
+    // ze tellen als losse kostenregel mee, staan in de controlelijst en in het afwijkingenrapport van de run.
+    for(const c of left)c._unlinked=true;
     for(const p of g.par){
       if(!p.rule)continue;
       const pr=p.r,pur=Math.round(p.pur*100)/100;
@@ -973,14 +991,18 @@ function applyUsedCFix(r){
 // Margeregeling (occasions van particulieren): Count-IT boekt de volle verkoopprijs (ronde prijs per stuk, btw zit erin).
 // Over de positieve marge is 21/121 btw verschuldigd: die gaat van marge en omzet af. Regels met centen (prijs al excl. btw) blijven ongemoeid.
 function applyMarginSchemeVat(r){
-  if(prodType(r)!=='used'||!r.amount||!r.selling)return r;
+  // Zelfde logica als surf-center.github.io/calculator (Margin-modus): USED en USED C vallen onder de margeregeling
+  // (Count-IT btw-code 'Occ/Cons 0%'), verkoopprijs is incl.; alleen over POSITIEVE marge gaat 21/121 btw af, verlies blijft vol.
+  // Uitzondering: centenbedrag dat x1,21 een rond bedrag geeft = excl. btw geboekt (normaal btw-regime) -> Sales-logica.
+  const ty=prodType(r);
+  if((ty!=='used'&&ty!=='usedc')||!r.amount||!r.selling)return r;
   const unit=Math.abs(r.selling/r.amount);
-  if(Math.abs(unit-Math.round(unit))>0.005)return r;
-  r._ms=true; // margeregeling: calculator opent in Margin-modus, ook bij marge <= 0 of onbekende inkoop
-  if(r._marginRule!=='real'||!(r.margin*Math.sign(r.amount)>0))return r;
+  if(Math.abs(unit-Math.round(unit))>0.005&&Math.abs(unit*1.21-Math.round(unit*1.21))<0.011){r._vatBooked=true;return r;}
+  r._ms=true; // calculator opent in Margin-modus, ook bij marge <= 0 of onbekende inkoop
+  if((r._marginRule!=='real'&&r._marginRule!=='used-c')||!(r.margin*Math.sign(r.amount)>0))return r;
   const v=Math.round(r.margin*21/121*100)/100;
   r._mvat=v;r.margin=Math.round((r.margin-v)*100)/100;r.selling=Math.round((r.selling-v)*100)/100;
-  r.mpct=r.selling!==0?r.margin/r.selling*100:0;r._marginRule='margeregeling';
+  r.mpct=r.selling!==0?r.margin/r.selling*100:0;r._msFrom=r._marginRule;r._marginRule='margeregeling';
   return r;
 }
 function aggCats(rows){
@@ -1028,8 +1050,21 @@ function pLabel(){
 }
 const charts={};
 function dc(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+// Controlelijst: variantregels (webshop-child) die niet gekoppeld zijn, in de gekozen periode en medewerkers
+function unlinkedRows(){const sel=new Set(activeSelectedEmps());const out=[];
+  for(const r of S.rows){if(!r._isKid||!matchPeriod(r)||!sel.has(r.employee))continue;
+    if(r._marginRule==='webshop-child-est'){if(Math.abs(r._estAmt||0)>=0.05)out.push({r,u:r._estAmt,pur:r._estPur,st:'Neutraal'});}
+    else if(r._marginRule!=='webshop-child'&&Math.abs(r.amount)>=0.05&&r.purchase){out.push({r,u:r.amount,pur:r.purchase,st:'Los'});}} // retouren zonder verkoop hebben inkoop 0 (telt niet) en blijven buiten de lijst
+  return out.sort((a,b)=>(a.st===b.st?0:a.st==='Neutraal'?-1:1)||Math.abs(b.pur)-Math.abs(a.pur));}
+function renderUnlinkedBtn(){const btn=document.getElementById('btnUnlinked');if(!btn)return;const n=S.grain==='trend'?0:unlinkedRows().length;btn.style.display=n?'':'none';document.getElementById('unlinkedCnt').textContent=n>99?'99+':n;btn.title=n+' ongekoppelde variant'+(n===1?'':'en')+' - '+pLabel();}
+function openUnlinked(){const rows=unlinkedRows();const f=v=>(v<0?'-':'')+'€'+Math.abs(v).toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const neu=rows.filter(x=>x.st==='Neutraal').reduce((s,x)=>s+x.pur,0),los=rows.filter(x=>x.st==='Los').reduce((s,x)=>s+x.pur,0);
+  document.getElementById('unlinkedSub').textContent=pLabel()+selectedLabel()+' · '+rows.length+' regels · neutraal '+f(neu)+' · los '+f(los);
+  const ml=r=>r._date?r._date.toLocaleDateString('nl-NL',{month:'short',year:'numeric'}):esc(r.date||'');
+  document.getElementById('unlinkedBody').innerHTML=rows.length?rows.map(x=>'<tr><td>'+ml(x.r)+'</td><td>'+esc((x.r.employee||'').split(' ')[0])+'</td><td>'+esc(x.r.description||'')+' <span style="font-family:monospace;font-size:10.5px;color:var(--muted)">'+esc(x.r.article||'')+'</span></td><td class="num">'+(Math.round(x.u*10)/10).toString().replace('.',',')+'</td><td class="num">'+f(x.pur)+'</td><td><span class="bdg '+(x.st==='Neutraal'?'bdg-y':'')+'">'+x.st+'</span></td></tr>').join(''):'<tr><td colspan="6">Geen ongekoppelde varianten in deze periode.</td></tr>';
+  document.getElementById('unlinkedModal').classList.remove('hidden');}
 function render(){
-  document.getElementById('periodLabel').textContent=pLabel();
+  document.getElementById('periodLabel').textContent=pLabel();renderUnlinkedBtn();
   const isTrend=S.grain==='trend';
   const navEl=document.getElementById('periodNav');
   if(navEl) navEl.style.display=isTrend?'none':'flex';
@@ -1130,7 +1165,7 @@ function renderBreakdownCards(cats,rows){
   const revEl=document.getElementById('kRevDetail');
   if(revEl){const existing=revEl.querySelector('div[data-rev-rows]');if(existing){existing.innerHTML=revHtml;}else{const d=document.createElement('div');d.dataset.revRows='1';d.innerHTML=revHtml;revEl.appendChild(d);}}
   const rules={real:{label:'Known cost price',color:'var(--text)',sell:0,mgn:0,cnt:0},'used-c':{label:'USED C - 10%',color:'#0d9488',sell:0,mgn:0,cnt:0},diverse:{label:'Diversen - 5%',color:'#d97706',sell:0,mgn:0,cnt:0},repair:{label:'Repair - 5%',color:'#b45309',sell:0,mgn:0,cnt:0},sponsor:{label:'Sponsoring - 10%',color:'#ec4899',sell:0,mgn:0,cnt:0},'no-inkoop':{label:'No cost price - excluded',color:'#6366f1',sell:0,mgn:0,cnt:0},inruil:{label:'Trade-in (neutral)',color:'#9ca3af',sell:0,mgn:0,cnt:0}};
-  rows.forEach(r=>{let rk=r._marginRule||'real';if(/^webshop-pair|^webshop-pool|^korting/.test(rk))rk='real';if(!rules[rk])return;rules[rk].sell+=r.selling;rules[rk].mgn+=r.margin;rules[rk].cnt++;});
+  rows.forEach(r=>{let rk=r._marginRule||'real';if(rk==='margeregeling')rk=r._msFrom||'real';if(/^webshop-pair|^webshop-pool|^korting/.test(rk))rk='real';if(!rules[rk])return;rules[rk].sell+=r.selling;rules[rk].mgn+=r.margin;rules[rk].cnt++;});
   const totalSell=vk.msell!=null?vk.msell:(vk.sell||0),totalMgn=vk.mgn||0,mgnPct=totalSell>0?(totalMgn/totalSell*100):0;
   const row2=(label,sell,mgn,cnt,color,bold,border)=>{const pct=sell>0?(mgn/sell*100):0;return`<div style="display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;${border?'border-top:1px solid var(--border);margin-top:4px;padding-top:9px;':''}"><div><div style="font-size:${bold?'12':'11'}px;font-weight:${bold?700:500};color:${color||'var(--text2)'};">${label}</div>${cnt!==null?`<div style="font-size:10px;color:var(--muted);">${cnt} items</div>`:''}</div><div style="text-align:right;"><div style="font-size:${bold?'14':'12'}px;font-weight:${bold?800:600};color:${color||'var(--text2)'};">${fmtFull(mgn)}</div>${sell>0&&!bold?`<div style="font-size:10px;color:var(--muted);">${pct.toFixed(1)}%</div>`:''}</div></div>`;};
   const estimRules=['used-c','diverse','repair','sponsor','no-inkoop'];
@@ -2069,7 +2104,7 @@ function mcCalc(){
 function openCalc(r){
   calcCur=r;
   const desc=r.description||'',isUsedC=/^used\s*c\b/i.test(desc),isUsed=/^used\b/i.test(desc);
-  MC_VAT=isUsed?1:1.21;MC_MS=isUsed||!!r._ms||r._marginRule==='margeregeling'; // USED + USED C (kassa en facturen) altijd Margin-modus
+  MC_VAT=isUsed&&!r._vatBooked?1:1.21;MC_MS=!!r._ms||r._marginRule==='margeregeling'; // zelfde regime als tabel/KPI (applyMarginSchemeVat): USED/USED C = Margin, excl. geboekt = Sales
   document.querySelectorAll('#calcModal .mc-vatlbl').forEach(x=>x.textContent=MC_MS?'incl. (margeregeling)':MC_VAT===1?'excl.':'incl.');
   {const art=String(r.article||'').replace(/^EXCHANGE:/,'');document.getElementById('mcTitle').textContent=desc+(art&&art!==desc?' · '+art:'');}
   const n=r.amount,rule=r._marginRule||'';
@@ -2480,6 +2515,9 @@ document.getElementById('catRows').addEventListener('click',e=>{
 document.getElementById('btnLogout').onclick=()=>{setWebshopData(null);S.rows=[];S.catRows=[];S.selectedEmps=null;S.targets={};S.brandRows=[];S.brandFilter='';S.categoryFilter='';S.yoyYears=null;populateBrandFilterSelect();loggedInEmployee=null;loggedInCode=null;document.getElementById('app').classList.remove('active');document.getElementById('gate').classList.add('hidden');document.getElementById('loginGate').style.display='flex';document.getElementById('loginCodeInput').value='';document.getElementById('loginCodeInput').focus();};
 document.getElementById('btnTargets').onclick=()=>{if(document.getElementById('webshopView').classList.contains('active'))targetsModalEmp='Webshop';openTargetsModal();};
 document.getElementById('targetsModalClose').onclick=closeTargetsModal;
+document.getElementById('btnUnlinked').onclick=openUnlinked;
+document.getElementById('unlinkedModalClose').onclick=()=>document.getElementById('unlinkedModal').classList.add('hidden');
+document.getElementById('unlinkedModal').addEventListener('click',e=>{if(e.target.id==='unlinkedModal')e.target.classList.add('hidden');});
 document.getElementById('targetsModal').addEventListener('click',e=>{if(e.target.id==='targetsModal')closeTargetsModal();});
 document.getElementById('targetsEmpSelect').onchange=e=>switchTargetsModalEmp(e.target.value);
 document.getElementById('targetsYearPrev').onclick=()=>switchTargetsModalYear(targetsModalYear-1);
