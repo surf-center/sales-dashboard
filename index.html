@@ -972,10 +972,11 @@ function applyUsedCFix(r){
 // Margeregeling (occasions van particulieren): Count-IT boekt de volle verkoopprijs (ronde prijs per stuk, btw zit erin).
 // Over de positieve marge is 21/121 btw verschuldigd: die gaat van marge en omzet af. Regels met centen (prijs al excl. btw) blijven ongemoeid.
 function applyMarginSchemeVat(r){
-  if(prodType(r)!=='used'||r._marginRule!=='real'||!r.amount||!r.selling)return r;
+  if(prodType(r)!=='used'||!r.amount||!r.selling)return r;
   const unit=Math.abs(r.selling/r.amount);
   if(Math.abs(unit-Math.round(unit))>0.005)return r;
-  if(!(r.margin*Math.sign(r.amount)>0))return r;
+  r._ms=true; // margeregeling: calculator opent in Margin-modus, ook bij marge <= 0 of onbekende inkoop
+  if(r._marginRule!=='real'||!(r.margin*Math.sign(r.amount)>0))return r;
   const v=Math.round(r.margin*21/121*100)/100;
   r._mvat=v;r.margin=Math.round((r.margin-v)*100)/100;r.selling=Math.round((r.selling-v)*100)/100;
   r.mpct=r.selling!==0?r.margin/r.selling*100:0;r._marginRule='margeregeling';
@@ -2065,7 +2066,7 @@ function mcCalc(){
 function openCalc(r){
   calcCur=r;
   const desc=r.description||'',isUsedC=/^used\s*c\b/i.test(desc),isUsed=/^used\b/i.test(desc);
-  MC_VAT=isUsed?1:1.21;MC_MS=r._marginRule==='margeregeling';
+  MC_VAT=isUsed?1:1.21;MC_MS=!!r._ms||r._marginRule==='margeregeling';
   document.querySelectorAll('#calcModal .mc-vatlbl').forEach(x=>x.textContent=MC_MS?'incl. (margeregeling)':MC_VAT===1?'excl.':'incl.');
   {const art=String(r.article||'').replace(/^EXCHANGE:/,'');document.getElementById('mcTitle').textContent=desc+(art&&art!==desc?' · '+art:'');}
   const n=r.amount,rule=r._marginRule||'';
