@@ -1228,10 +1228,11 @@ html.embed #dashboard-wrap main{padding-top:18px;}
     fetch(WS_TARGETS_URL+'?action=getTargets').then(r=>r.json()).then(d=>{if(!d||d.error)return;const k=Object.keys(d).find(n=>n.toLowerCase()==='webshop');state.targets=k?d[k]:{};if(state.orders.length){renderTargetsWs();try{renderBars();renderTrend();}catch(e){}}}).catch(()=>{});
   }
   loadWebshopTargets();
-  function targetForPeriodWs(){
+  function targetForPeriodWs(field){
+    field=field||'revenue';
     const T=state.targets||{};const y=state.year||currentYear();
-    if(state.grain==='month'){const m=state.month||(state.refDate.getMonth()+1);const v=T[y+'-'+String(m).padStart(2,'0')];return v&&v.revenue!=null?v.revenue:null;}
-    if(state.grain==='year'){let sum=0,any=false;Object.entries(T).forEach(([k,v])=>{if(k.startsWith(y+'-')&&v.revenue!=null){sum+=v.revenue;any=true;}});return any?sum:null;}
+    if(state.grain==='month'){const m=state.month||(state.refDate.getMonth()+1);const v=T[y+'-'+String(m).padStart(2,'0')];return v&&v[field]!=null?v[field]:null;}
+    if(state.grain==='year'){let sum=0,any=false;Object.entries(T).forEach(([k,v])=>{if(k.startsWith(y+'-')&&v[field]!=null){sum+=v[field];any=true;}});return any?sum:null;}
     return null;
   }
   function renderTargetsWs(){
@@ -1257,6 +1258,7 @@ html.embed #dashboard-wrap main{padding-top:18px;}
       +'<div style="min-width:92px;text-align:right;"><div style="font-size:12px;font-weight:700;">'+fmtEur(actual)+'</div><div style="font-size:10px;color:var(--muted2);">van '+fmtEur(target)+'</div></div>'
       +'<div style="min-width:48px;text-align:right;"><span style="font-size:11px;font-weight:700;color:'+pctColor+';">'+pctV.toFixed(0)+'%</span></div></div>';
     const meta=[];
+    {const mt=targetForPeriodWs('margin');if(mt!=null&&mt>0)meta.push('Marge-target: <b>'+fmtEur(mt)+'</b> ('+(mt/target*100).toFixed(1).replace('.',',')+'% van de revenue-target)');}
     if(projPct!=null)meta.push('Verwacht: revenue <b>'+fmtEur(target*projPct/100)+'</b> ('+projPct.toFixed(0)+'%)');
     if(prev>0){const d=(actual/prev-1)*100;meta.push('t.o.v. '+(curKey-1)+(isPartial?' (t/m '+now.getDate()+' '+MONTH_NAMES[now.getMonth()].toLowerCase()+')':'')+': <b>'+(d>=0?'▲ +':'▼ ')+d.toFixed(0)+'%</b> - '+fmtEur(actual)+' vs '+fmtEur(prev));}
     document.getElementById('tgtSub').textContent=spec.label+' · '+(state.revenueMode==='tax'?'incl. btw':state.revenueMode==='ship'?'incl. verzending':'excl. verzending');

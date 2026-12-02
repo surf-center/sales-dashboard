@@ -2146,7 +2146,7 @@ function openTargetsModal(){
   if(!targetsModalEmp||(!emps.includes(targetsModalEmp)&&targetsModalEmp!=='Webshop'))targetsModalEmp=emps[0];
   if(!targetsModalYear)targetsModalYear=S.year||new Date().getFullYear();
   const sel=document.getElementById('targetsEmpSelect');
-  sel.innerHTML=emps.map(e=>'<option value="'+esc(e)+'"'+(e===targetsModalEmp?' selected':'')+'>'+esc(e)+'</option>').join('')+'<option value="Webshop"'+(targetsModalEmp==='Webshop'?' selected':'')+'>Webshop (omzet)</option>';
+  sel.innerHTML=emps.map(e=>'<option value="'+esc(e)+'"'+(e===targetsModalEmp?' selected':'')+'>'+esc(e)+'</option>').join('')+'<option value="Webshop"'+(targetsModalEmp==='Webshop'?' selected':'')+'>Webshop</option>';
   targetsDirty=false;
   renderTargetsModalTable();
   document.getElementById('targetsModal').classList.remove('hidden');
@@ -2197,7 +2197,7 @@ function renderTargetsModalTable(){
     const pctV=(v.revenue&&v.margin!=null)?Math.round(v.margin/v.revenue*1000)/10:'';
     return '<tr data-key="'+key+'"><td>'+name+'</td>'
       +'<td class="num"><input type="number" class="tgt-input" data-field="revenue" value="'+(v.revenue!=null?v.revenue:'')+'" placeholder="-" style="width:96px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12px;"></td>'
-      +(empKey==='Webshop'?'<td class="num" style="color:var(--muted2);">-</td><td class="num" style="color:var(--muted2);">-</td></tr>'
+      +(false?''
         :'<td class="num"><input type="number" class="tgt-pct" step="0.1" value="'+pctV+'" placeholder="%" title="Marge % van de revenue target; past de marge target aan" style="width:62px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 6px;font-size:12px;background:var(--surface2);"></td>'
         +'<td class="num"><input type="number" class="tgt-input" data-field="margin" value="'+(v.margin!=null?v.margin:'')+'" placeholder="-" style="width:96px;text-align:right;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12px;"></td></tr>');
   }).join('');
