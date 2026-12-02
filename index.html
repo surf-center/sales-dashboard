@@ -966,6 +966,18 @@ function applyUsedCFix(r){
   }else{r._marginRule='real';}
   return r;
 }
+// Margeregeling (occasions van particulieren): Count-IT boekt de volle verkoopprijs (ronde prijs per stuk, btw zit erin).
+// Over de positieve marge is 21/121 btw verschuldigd: die gaat van marge en omzet af. Regels met centen (prijs al excl. btw) blijven ongemoeid.
+function applyMarginSchemeVat(r){
+  if(prodType(r)!=='used'||r._marginRule!=='real'||!r.amount||!r.selling)return r;
+  const unit=Math.abs(r.selling/r.amount);
+  if(Math.abs(unit-Math.round(unit))>0.005)return r;
+  if(!(r.margin*Math.sign(r.amount)>0))return r;
+  const v=Math.round(r.margin*21/121*100)/100;
+  r._mvat=v;r.margin=Math.round((r.margin-v)*100)/100;r.selling=Math.round((r.selling-v)*100)/100;
+  r.mpct=r.selling!==0?r.margin/r.selling*100:0;r._marginRule='margeregeling';
+  return r;
+}
 function aggCats(rows){
   const cats={verkoop:{sell:0,msell:0,pur:0,mgn:0,cnt:0,qty:0,typ:{reg:{sell:0,msell:0,mgn:0},used:{sell:0,msell:0,mgn:0},usedc:{sell:0,msell:0,mgn:0}}},consignatie:{sell:0,pur:0,mgn:0,cnt:0,qty:0},occasion:{sell:0,pur:0,mgn:0,cnt:0,qty:0},verzending:{sell:0,pur:0,mgn:0,cnt:0,qty:0},garantie:{sell:0,pur:0,mgn:0,cnt:0,qty:0}};
   rows.forEach(r=>{
@@ -2021,7 +2033,8 @@ function renderBars(){
 // Kostprijs = inkoop excl. x (1 - inkoopconditie) + verzendkosten; netto = verkoop incl. / 1,21 x (1 - korting);
 // marge = netto - kostprijs, marge% = marge / netto. Count-IT-bedragen zijn excl. btw.
 let calcRows=[],calcCur=null;
-let MC_VAT=1.21; // per product: USED (margeregeling) = 1, prijs is al de verkoopprijs
+let MC_VAT=1.21; // per product: USED = 1 (bedrag zoals geboekt)
+let MC_MS=false; // margeregeling: verkoopprijs incl., 21/121 btw over de marge
 function mcNum(id){const v=parseFloat(document.getElementById(id).value);return Number.isFinite(v)?v:0;}
 function mcEur(v){return '€'+(Math.round(v*100)/100).toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function mcInt(v){return Math.round(v).toLocaleString('nl-NL');}
@@ -2029,28 +2042,28 @@ function mcFill(){
   const r=calcCur;if(!r)return;
   const n=r.amount>0?r.amount:1;
   document.getElementById('mcPur').value=isEstRow(r)?'':((Math.round(Math.abs(r.purchase)/n*100)/100)||''); // onbekend = leeg
-  document.getElementById('mcSell').value=(MC_VAT===1?Math.round(Math.abs(r.selling)/n*100)/100:Math.round(Math.abs(r.selling)/n*MC_VAT))||''; // USED: exact op de cent
+  document.getElementById('mcSell').value=(MC_VAT===1?Math.round((Math.abs(r.selling)+Math.abs(r._mvat||0))/n*100)/100:Math.round(Math.abs(r.selling)/n*MC_VAT))||''; // USED: exact op de cent
   ['mcPCond','mcShip','mcDisc'].forEach(id=>document.getElementById(id).value='');
   mcCalc();
 }
 function mcCalc(){
   const pur=mcNum('mcPur'),pc=Math.min(Math.max(mcNum('mcPCond'),0),99),ship=Math.max(mcNum('mcShip'),0);
   const sellIn=mcNum('mcSell'),disc=Math.min(Math.max(mcNum('mcDisc'),0),99);
-  const cost=pur*(1-pc/100)+ship,net=sellIn/MC_VAT*(1-disc/100),m=net-cost,pct=net>0?m/net*100:0;
+  const cost=pur*(1-pc/100)+ship,gross0=sellIn/MC_VAT*(1-disc/100),mv=(MC_MS&&gross0>cost)?(gross0-cost)*21/121:0,net=gross0-mv,m=net-cost,pct=net>0?m/net*100:0;
   const ok=net>0&&pur>0;
   document.getElementById('mcNet').textContent=net>0?mcEur(net):'-';
   document.getElementById('mcCost').textContent=pur>0?mcEur(cost):'-';
   document.getElementById('mcEur').textContent=ok?mcInt(m):'-';
   document.getElementById('mcPct').textContent=ok?pct.toFixed(1).replace('.',','):'-';
   document.getElementById('mcSummary').classList.toggle('neg',ok&&m<0);
-  {const q=new URLSearchParams();if(pur>0)q.set('p',pur);if(MC_VAT===1){q.set('tm','margin');if(sellIn>0)q.set('se',sellIn);}else{q.set('tm','vat');if(sellIn>0)q.set('s',sellIn);}
+  {const q=new URLSearchParams();if(pur>0)q.set('p',pur);if(MC_MS){q.set('tm','margin');if(sellIn>0)q.set('se',sellIn);}else{q.set('tm','vat');if(sellIn>0)q.set('s',MC_VAT===1?Math.round(sellIn*1.21):sellIn);}
    q.set('pdp',pc);q.set('dp',disc);q.set('sh',ship);document.getElementById('mcOpenTool').href='https://surf-center.github.io/calculator/?'+q.toString();}
 }
 function openCalc(r){
   calcCur=r;
   const desc=r.description||'',isUsedC=/^used\s*c\b/i.test(desc),isUsed=/^used\b/i.test(desc);
-  MC_VAT=isUsed?1:1.21;
-  document.querySelectorAll('#calcModal .mc-vatlbl').forEach(x=>x.textContent=MC_VAT===1?'':'incl.');
+  MC_VAT=isUsed?1:1.21;MC_MS=r._marginRule==='margeregeling';
+  document.querySelectorAll('#calcModal .mc-vatlbl').forEach(x=>x.textContent=MC_MS?'incl. (margeregeling)':MC_VAT===1?'excl.':'incl.');
   {const art=String(r.article||'').replace(/^EXCHANGE:/,'');document.getElementById('mcTitle').textContent=desc+(art&&art!==desc?' · '+art:'');}
   const n=r.amount,rule=r._marginRule||'';
   const est=isEstRow(r); // inkoop onbekend in Count-IT: geen schatting tonen, gewoon '-'
@@ -2059,7 +2072,7 @@ function openCalc(r){
   if(r._kids&&r._kids.length){const m=new Map();for(const k of r._kids){const o=m.get(k.a)||{d:k.d,a:k.a,u:0};o.u+=k.u;m.set(k.a,o);}
     note='<div class="mc-kids"><span class="mc-kids-h">Verkochte varianten</span>'+[...m.values()].filter(o=>o.u>=0.05).map(o=>'<div>'+esc(o.d)+' <span class="mc-kid-a">'+esc(o.a)+'</span> <b>&times;'+(Math.round(o.u*10)/10).toString().replace('.',',')+'</b></div>').join('')+'</div>';}
   {const u=v=>mcEur(Math.abs(v)/n);
-   document.getElementById('mcCtx').innerHTML=(n>0?'<b>'+n+'&times;</b> verkocht in '+esc(pLabel())+' &middot; gem. <b>'+mcEur(Math.abs(r.selling)/n*MC_VAT)+'</b>'+(MC_VAT===1?'':' incl.')
+   document.getElementById('mcCtx').innerHTML=(n>0?'<b>'+n+'&times;</b> verkocht in '+esc(pLabel())+' &middot; gem. <b>'+mcEur((Math.abs(r.selling)+Math.abs(r._mvat||0))/n*MC_VAT)+'</b>'+(MC_MS||MC_VAT!==1?' incl.':' excl.')
      +'<div class="mc-line2">Inkoop <b>'+(est?'-':u(r.purchase))+'</b><span>&middot;</span>Verkoop <b>'+u(r.selling)+'</b><span>&middot;</span>Marge <b>'+(est?'-':r.mpct.toFixed(1).replace('.',',')+'%')+'</b></div>'
      :'Geen stuks verkocht in '+esc(pLabel())+'; bedragen zijn totalen.')+(note?note.startsWith('<div')?note:'<br>'+note:'');}
   mcFill();
@@ -2236,7 +2249,7 @@ function saveCurrentTargets(){
     .catch(()=>{targetsDirty=wasDirty;flashTargetsError('geen verbinding');});
 }
 // -- CSV PARSING ------------------------------------------------------------
-function parseCsv(rawRows){if(!rawRows.length)throw new Error('CSV is leeg.');const find=(obj,pats)=>findCol(obj,pats);const s=rawRows[0];const cDate=find(s,['date','datum']);if(!cDate)throw new Error('Geen datum-kolom gevonden.');const cEmp=find(s,['employee','medewerker','verkoper']);if(!cEmp)throw new Error('Geen employee-kolom gevonden.');const cArt=find(s,['article_number','article number','artikel','sku']);const cDesc=find(s,['description','omschrijving']);const cAmt=find(s,['amount','aantal','qty']);const cPur=find(s,['purchase_price','purchase price','inkoop','inkoopprijs']);const cSell=find(s,['selling_price','selling price','omzet','verkoopprijs','subtotal']);const cMgn=find(s,['margin','marge','profit']);const cBron=find(s,['bron','source','kanaal','channel','verkoopkanaal','document_type','documenttype','order_type','ordertype']);const cCat=find(s,['category','categorie']);const isParentArt=art=>{if(!art||/^[-\s]*$/.test(art))return true;return/\s/.test(art);};const out=[];for(const r of rawRows){const rawArt=(r[cArt]||'').trim();const dStr=(r[cDate]||'').trim();if(!dStr)continue;const d=parseDate(dStr);if(!d)continue;const art=rawArt;const sell_=pn(r[cSell]),amt_=cAmt?pn(r[cAmt]):1;if(isParentArt(rawArt)&&Math.abs(sell_)===0&&amt_===0)continue;const iso=isoWeek(d);const sell=pn(r[cSell]);const pur=cPur?pn(r[cPur]):0;const mgn=cMgn?pn(r[cMgn]):(sell-pur);const rowObj={_date:d,_y:d.getFullYear(),_m:d.getMonth()+1,_dom:d.getDate(),_dow:d.getDay(),_w:iso.week,_wy:iso.year,date:ymd(d),employee:(r[cEmp]||'Onbekend').trim(),article:art,description:cDesc?(r[cDesc]||'').trim():'',amount:cAmt?pn(r[cAmt]):1,purchase:pur,selling:sell,margin:mgn,isCredit:(cAmt?pn(r[cAmt]):1)<0||sell<0,mpct:sell!==0?(mgn/sell*100):0,bron:cBron?normBron(r[cBron]):null,category:cCat?(r[cCat]||'').trim():''};rowObj.cat=categorize(rowObj);applyUsedCFix(rowObj);if(rowObj.amount<0&&rowObj.selling===0){rowObj._rawPur=rowObj.purchase;rowObj.purchase=0;rowObj.margin=0;rowObj.mpct=0;}out.push(rowObj);}const clean=out.filter(r=>Math.abs(r.amount)<=100);pairWebshopChildren(clean);markNoCost(clean);
+function parseCsv(rawRows){if(!rawRows.length)throw new Error('CSV is leeg.');const find=(obj,pats)=>findCol(obj,pats);const s=rawRows[0];const cDate=find(s,['date','datum']);if(!cDate)throw new Error('Geen datum-kolom gevonden.');const cEmp=find(s,['employee','medewerker','verkoper']);if(!cEmp)throw new Error('Geen employee-kolom gevonden.');const cArt=find(s,['article_number','article number','artikel','sku']);const cDesc=find(s,['description','omschrijving']);const cAmt=find(s,['amount','aantal','qty']);const cPur=find(s,['purchase_price','purchase price','inkoop','inkoopprijs']);const cSell=find(s,['selling_price','selling price','omzet','verkoopprijs','subtotal']);const cMgn=find(s,['margin','marge','profit']);const cBron=find(s,['bron','source','kanaal','channel','verkoopkanaal','document_type','documenttype','order_type','ordertype']);const cCat=find(s,['category','categorie']);const isParentArt=art=>{if(!art||/^[-\s]*$/.test(art))return true;return/\s/.test(art);};const out=[];for(const r of rawRows){const rawArt=(r[cArt]||'').trim();const dStr=(r[cDate]||'').trim();if(!dStr)continue;const d=parseDate(dStr);if(!d)continue;const art=rawArt;const sell_=pn(r[cSell]),amt_=cAmt?pn(r[cAmt]):1;if(isParentArt(rawArt)&&Math.abs(sell_)===0&&amt_===0)continue;const iso=isoWeek(d);const sell=pn(r[cSell]);const pur=cPur?pn(r[cPur]):0;const mgn=cMgn?pn(r[cMgn]):(sell-pur);const rowObj={_date:d,_y:d.getFullYear(),_m:d.getMonth()+1,_dom:d.getDate(),_dow:d.getDay(),_w:iso.week,_wy:iso.year,date:ymd(d),employee:(r[cEmp]||'Onbekend').trim(),article:art,description:cDesc?(r[cDesc]||'').trim():'',amount:cAmt?pn(r[cAmt]):1,purchase:pur,selling:sell,margin:mgn,isCredit:(cAmt?pn(r[cAmt]):1)<0||sell<0,mpct:sell!==0?(mgn/sell*100):0,bron:cBron?normBron(r[cBron]):null,category:cCat?(r[cCat]||'').trim():''};rowObj.cat=categorize(rowObj);applyUsedCFix(rowObj);applyMarginSchemeVat(rowObj);if(rowObj.amount<0&&rowObj.selling===0){rowObj._rawPur=rowObj.purchase;rowObj.purchase=0;rowObj.margin=0;rowObj.mpct=0;}out.push(rowObj);}const clean=out.filter(r=>Math.abs(r.amount)<=100);pairWebshopChildren(clean);markNoCost(clean);
 if(!clean.length)throw new Error('Geen geldige rijen gevonden.');return clean;}
 // E\u00E9n CSV, gebundeld via een 'dimension'-kolom (article/category/brand) - elk
 // stukje gaat naar de bestaande parser voor dat type. Zonder dimension-kolom
