@@ -2039,6 +2039,8 @@ function renderBars(){
 let calcRows=[],calcCur=null;
 let MC_VAT=1.21; // per product: USED = 1 (bedrag zoals geboekt)
 let MC_MS=false; // margeregeling: verkoopprijs incl., 21/121 btw over de marge
+// USED/USED C in Margin-modus: bedrag zoals geboekt, behalve centenbedrag dat x1,21 een rond bedrag geeft (excl. btw geboekt, bv. 288,43 -> 349)
+function mcUnitIncl(r){const n=r.amount>0?r.amount:1,u=(Math.abs(r.selling)+Math.abs(r._mvat||0))/n;if(MC_VAT!==1)return Math.round(u*MC_VAT);if(MC_MS&&Math.abs(u-Math.round(u))>0.005&&Math.abs(u*1.21-Math.round(u*1.21))<0.011)return Math.round(u*1.21);return Math.round(u*100)/100;}
 function mcNum(id){const v=parseFloat(document.getElementById(id).value);return Number.isFinite(v)?v:0;}
 function mcEur(v){return '€'+(Math.round(v*100)/100).toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function mcInt(v){return Math.round(v).toLocaleString('nl-NL');}
@@ -2046,7 +2048,7 @@ function mcFill(){
   const r=calcCur;if(!r)return;
   const n=r.amount>0?r.amount:1;
   {const ku=r._knownU!=null?r._knownU:n;document.getElementById('mcPur').value=isEstRow(r)||!(ku>0)?'':((Math.round(Math.abs(r.purchase)/ku*100)/100)||'');} // onbekend = leeg
-  document.getElementById('mcSell').value=(MC_VAT===1?Math.round((Math.abs(r.selling)+Math.abs(r._mvat||0))/n*100)/100:Math.round(Math.abs(r.selling)/n*MC_VAT))||''; // USED: exact op de cent
+  document.getElementById('mcSell').value=mcUnitIncl(r)||''; // USED: exact op de cent
   ['mcPCond','mcShip','mcDisc'].forEach(id=>document.getElementById(id).value='');
   mcCalc();
 }
@@ -2066,7 +2068,7 @@ function mcCalc(){
 function openCalc(r){
   calcCur=r;
   const desc=r.description||'',isUsedC=/^used\s*c\b/i.test(desc),isUsed=/^used\b/i.test(desc);
-  MC_VAT=isUsed?1:1.21;MC_MS=!!r._ms||r._marginRule==='margeregeling';
+  MC_VAT=isUsed?1:1.21;MC_MS=isUsed||!!r._ms||r._marginRule==='margeregeling'; // USED + USED C (kassa en facturen) altijd Margin-modus
   document.querySelectorAll('#calcModal .mc-vatlbl').forEach(x=>x.textContent=MC_MS?'incl. (margeregeling)':MC_VAT===1?'excl.':'incl.');
   {const art=String(r.article||'').replace(/^EXCHANGE:/,'');document.getElementById('mcTitle').textContent=desc+(art&&art!==desc?' · '+art:'');}
   const n=r.amount,rule=r._marginRule||'';
@@ -2090,7 +2092,7 @@ function openCalc(r){
     const rows=tx.map(t=>row(t.date,wie(t),Math.abs(t.amount),t.purchase,t.selling,isEstRow(t))).join('');
     note=(isUsedC?note:'')+'<div class="mc-kids"><span class="mc-kids-h">Verkopen</span><table class="mc-tx">'+th+rows+'</table></div>';}
   {const u=v=>mcEur(Math.abs(v)/n);
-   document.getElementById('mcCtx').innerHTML=(n>0?'<b>'+n+'&times;</b> verkocht in '+esc(pLabel())+' &middot; gem. <b>'+mcEur((Math.abs(r.selling)+Math.abs(r._mvat||0))/n*MC_VAT)+'</b>'+(MC_MS||MC_VAT!==1?' incl.':' excl.')
+   document.getElementById('mcCtx').innerHTML=(n>0?'<b>'+n+'&times;</b> verkocht in '+esc(pLabel())+' &middot; gem. <b>'+mcEur(mcUnitIncl(r))+'</b>'+(MC_MS||MC_VAT!==1?' incl.':' excl.')
      +'<div class="mc-line2">Inkoop <b>'+(est||!(r._knownU==null||r._knownU>0)?'-':mcEur(Math.abs(r.purchase)/(r._knownU!=null?r._knownU:n)))+'</b>'+(r._knownU!=null&&r._knownU>0&&r._knownU<n-0.05?' <span style="font-size:10.5px">(bekend voor '+(Math.round(r._knownU*10)/10).toString().replace('.',',')+' van '+n+' stuks)</span>':'')+'<span>&middot;</span>Verkoop <b>'+u(r.selling)+'</b><span>&middot;</span>Marge <b>'+(est?'-':r.mpct.toFixed(1).replace('.',',')+'%')+'</b></div>'
      :'Geen stuks verkocht in '+esc(pLabel())+'; bedragen zijn totalen.')+(note?note.startsWith('<div')?note:'<br>'+note:'');}
   mcFill();
