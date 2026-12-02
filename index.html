@@ -2137,9 +2137,11 @@ function loadTargets(){
 }
 // -- TARGETS MODAL ------------------------------------------------------
 let targetsModalEmp=null,targetsModalYear=null,targetsDirty=false;
+// Medewerkers die nog geen verkopen hebben maar wel een target moeten kunnen krijgen
+const TARGET_EXTRA_EMPS=['Kristof De Conynck'];
 function openTargetsModal(){
   if(!isAdmin())return;
-  const emps=getEmps();
+  const emps=[...new Set([...getEmps(),...TARGET_EXTRA_EMPS])].sort((x,y)=>x.localeCompare(y));
   if(!emps.length){alert('Laad eerst een CSV om medewerkers te zien.');return;}
   if(!targetsModalEmp||(!emps.includes(targetsModalEmp)&&targetsModalEmp!=='Webshop'))targetsModalEmp=emps[0];
   if(!targetsModalYear)targetsModalYear=S.year||new Date().getFullYear();
